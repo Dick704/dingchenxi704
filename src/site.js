@@ -1,0 +1,193 @@
+import {collections,collectionFor} from './catalog.js';
+import {setupGallery} from './wall.js';
+import {bindGestures} from './gesture.js';
+
+const $=s=>document.querySelector(s);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const canvas=$('#scene'),viewport=$('.viewport');
+const total=collections.length;
+// Use clean frames of each work for the stage. Keep gallery thumbnails untouched.
+const shots={
+  terminal:['assets/wallpaper.webp',.91,.17],
+  commercial:['art/sony-4.webp',.5,.5],
+  film:['art/echo-5.webp',.5,.5],
+  mv:['art/moon-1.webp',.83,.5],
+  interaction:['art/abyss.webp',.5,.29]
+};
+const stills=[{image:$('#stills img'),x:.5,y:.5},...collections.map(group=>{
+  const [src,x,y]=shots[group.id];
+  const image=new Image();
+  image.alt='';image.decoding='async';image.src=src;
+  image.style.objectPosition=(100*x)+'% '+(100*y)+'%';
+  $('#stills').append(image);
+  return {image,x,y};
+})];
+const pigment=new Image();
+pigment.src='assets/ink.webp';
+for(const group of collections){
+  const link=document.createElement('a'),title=document.createElement('h2');
+  link.className='copy station';
+  link.href='#'+group.id;
+  link.inert=true;
+  link.setAttribute('aria-label',group.name);
+  title.textContent=group.name;
+  if(group.id==='mv')title.lang='en';
+  link.append(title);
+  $('#stations').append(link);
+}
+const copies=[...document.querySelectorAll('.copy')].map(el=>{
+  const title=el.querySelector('h1,h2'),word=title.textContent;
+  title.setAttribute('aria-label',word);title.textContent='';
+  const letters=Array.from(word,char=>{
+    const span=document.createElement('span');span.textContent=char;
+    span.className='letter';span.setAttribute('aria-hidden','true');title.append(span);
+    return span;
+  });
+  return {el,letters,prev:null};
+});
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const smooth=t=>t*t*(3-2*t);
+let engine,frame=0,last=0;
+let step=0,goal=0,travel=null,pending=0,restoreFocus=false;
+const modal=()=>document.querySelector('dialog[open]');
+function draw(){
+  copies.forEach(({el,letters,prev},i)=>{
+    const d=clamp(step-i,-.48,.48);
+    if(d===prev)return;
+    copies[i].prev=d;
+    const opacity=1-smooth(clamp((Math.abs(d)-.10)/.37));
+    el.style.opacity=opacity;
+    el.inert=opacity<.6;
+    if(!opacity)return;
+    letters.forEach((ch,k)=>{
+      const delay=.06*(letters.length-1-k)/Math.max(1,letters.length-1);
+      const off=smooth(clamp((Math.abs(d)-.095-delay)/.32));
+      ch.style.transform='translateY('+(110*Math.sign(d)*off)+'%)';
+    });
+  });
+  if(engine){
+    engine.render(step);
+    canvas.style.opacity='1';
+  }else{
+    // The same pictures crossfade on slow connections or without WebGL.
+    const base=Math.min(total-1,Math.floor(step));
+    const mix=smooth(clamp((step-base-.18)/.64));
+    stills.forEach(({image},i)=>{image.style.opacity=i===base?1:i===base+1?mix:0});
+  }
+}
+function queue(){
+  if(!frame&&!document.hidden&&!modal())frame=requestAnimationFrame(tick);
+}
+function tick(now){
+  frame=0;
+  if(modal())return;
+  const dt=last?Math.min(60,now-last):16.67;
+  if(last&&travel)engine?.quality(dt);
+  last=now;
+  if(travel){
+    const progress=reduce.matches?1:clamp((now-travel.start)/travel.duration);
+    // The ink field and the title share one reversible playhead.
+    step=travel.from+(goal-travel.from)*progress;
+    if(progress>=1){step=goal;travel=null}
+  }
+  draw();
+  if(!travel&&pending){
+    const direction=pending;pending=0;move(direction);
+  }
+  if(!travel&&restoreFocus){
+    restoreFocus=false;copies[goal].el.focus({preventScroll:true});
+  }
+  if(travel)queue();else last=0;
+}
+function jump(i,animate=true){
+  pending=0;
+  goal=clamp(i,0,total);
+  const distance=Math.abs(goal-step);
+  if(!animate||reduce.matches||distance<.001){
+    step=goal;travel=null;
+  }else{
+    travel={from:step,start:performance.now(),duration:Math.max(310,1120*Math.sqrt(distance))};
+  }
+  queue();
+}
+function move(direction){
+  if(modal())return;
+  if(travel&&direction===Math.sign(goal-travel.from)){
+    if(goal+direction>=0&&goal+direction<=total)pending=direction;
+    return;
+  }
+  jump(goal+direction);
+}
+// Keep the poster aligned with the shader even on portrait screens before decoding.
+function framePoster(){
+  const mobile=1-smooth(clamp((viewport.clientWidth/viewport.clientHeight-.48)/.54));
+  stills[0].image.style.top=(50-10.1*mobile)+'%';
+}
+framePoster();
+window.addEventListener('resize',()=>{framePoster();engine?.resize();queue()});
+let lights,loadingLights;
+function lightFrame(i){
+  if(lights)return lights(i);
+  if(!loadingLights)loadingLights=import('./lights.js').then(({createLights})=>{
+    lights=createLights();
+    gallery.refreshLights();
+  }).catch(error=>console.warn('光影预览使用静态封面',error));
+}
+const gallery=setupGallery(lightFrame,()=>{
+  last=0;queue();
+},fragment);
+bindGestures(viewport,move,gallery.scroll);
+for(const {el} of copies)el.addEventListener('click',event=>{
+  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  gallery.open(el.hash.slice(1));
+});
+document.addEventListener('keydown',event=>{
+  if(event.ctrlKey||event.metaKey||event.altKey||modal())return;
+  const key=event.key;
+  if(key==='Enter'&&!event.target.closest('a')){
+    if(!travel)copies[goal].el.click();
+  }else if(key==='Home'||key==='Escape')jump(0);
+  else if(key==='End')jump(total);
+  else if(['ArrowDown','ArrowRight','PageDown',' '].includes(key))move(key===' '&&event.shiftKey?-1:1);
+  else if(['ArrowUp','ArrowLeft','PageUp'].includes(key))move(-1);
+  else return;
+  event.preventDefault();
+  if(!modal())restoreFocus=document.activeElement?.matches('.copy');
+});
+function fragment(){
+  const [id,preview]=location.hash.slice(1).split('/');
+  const group=collectionFor(id);
+  // Keep the section from which the visitor opened the gallery, even if
+  // they browse to another collection inside it.
+  if(!modal()){
+    let destination=goal;
+    if(group)destination=collections.indexOf(group)+1;
+    if(id==='home'||id==='index')destination=0;
+    if(id==='work')destination=1;
+    jump(destination,false);
+    draw();
+  }
+  gallery.sync(id,preview);
+}
+window.addEventListener('hashchange',fragment);
+document.addEventListener('visibilitychange',()=>{last=0;queue()});
+if(reduce.addEventListener)reduce.addEventListener('change',queue);else if(reduce.addListener)reduce.addListener(queue);
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.style.opacity=0;engine=null;draw()});
+canvas.addEventListener('webglcontextrestored',initialize);
+async function initialize(){
+  try{
+    const [{createExhibit}]=await Promise.all([import('./cinema.js'),
+      pigment.decode(),...stills.map(({image})=>image.decode())]);
+    // Never swap the fallback dissolve for ink in the middle of a gesture.
+    if(travel&&!modal())await new Promise(resolve=>{
+      const settled=()=>{if(!travel||modal()||document.hidden)resolve();else requestAnimationFrame(settled)};
+      settled();
+    });
+    engine=createExhibit(canvas,stills,pigment);
+    draw();
+  }catch(error){
+    console.warn('已切换为静态作品浏览',error);engine=null;canvas.style.opacity=0;draw();
+  }
+}
+fragment();initialize();

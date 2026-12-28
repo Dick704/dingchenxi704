@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN" translate="no">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <meta name="theme-color" content="#0c0c0e">
+ <title>Dingchenxi · 个人作品集</title>
+ <meta name="description" content="Dingchenxi 的影像、视觉设计和交互作品。浏览终端主题、商业宣传片、电影短片、MV 和交互设计。">
+ <meta property="og:title" content="Dingchenxi · 个人作品集">
+ <meta property="og:image" content="https://dingchenxi704.com/assets/wallpaper.webp">
+ <link rel="canonical" href="https://dingchenxi704.com/">
+ <link rel="icon" href="assets/d.svg" type="image/svg+xml">
+ <link rel="preload" href="art/wide.woff2" as="font" type="font/woff2" crossorigin>
+ <link rel="preload" href="assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
+ <link rel="stylesheet" href="src/site.css">
+ <link rel="preload" href="assets/latte.webp" as="image" fetchpriority="high">
+ <link rel="modulepreload" href="src/cinema.js">
+</head>
+<body>
+<main id="exhibit">
+ <div class="viewport">
+  <div id="stills" aria-hidden="true"><img src="assets/latte.webp" fetchpriority="high" alt=""></div>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="shade" aria-hidden="true"></div>
+  <a id="intro" class="copy" href="#index" aria-label="DINGCHENXI 个人作品集">
+   <h1 lang="en">DINGCHENXI</h1>
+   <p>个人作品集</p>
+  </a>
+  <div id="stations"></div>
+ </div>
+</main>
+<dialog id="collection" aria-labelledby="collection-title">
+ <div class="wall">
+  <div class="bar">
+   <button id="parent"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 1H8V8H1ZM12 1H19V8H12ZM1 12H8V19H1ZM12 12H19V19H12Z"/></svg><span>全部作品集</span></button>
+   <nav class="pager" aria-label="切换作品">
+    <button id="prev">上一件</button><output id="count"></output><button id="next">下一件</button>
+   </nav>
+   <button class="dismiss" id="leave" aria-label="返回首页" title="返回首页"></button>
+  </div>
+  <div class="headline"><p></p><h2 id="collection-title"></h2></div>
+  <div class="board"></div>
+  <a id="feature" href="works/?play=1">播放水墨转场</a>
+  <div class="details" hidden>
+   <div class="strip" aria-label="作品画面"></div>
+   <div class="summary">
+    <div class="story"><p class="by"></p><h3 aria-live="polite"></h3><p class="description"></p></div>
+    <div class="choices"><button id="open-media"></button><a id="download" hidden></a><a id="release" target="_blank" rel="noopener noreferrer" hidden>GitHub 发布页</a></div>
+   </div>
+   <div class="note"></div>
+  </div>
+ </div>
+</dialog>
+<dialog class="player" id="media" aria-label="作品展示">
+ <div id="terminal" hidden></div>
+ <video id="film" hidden preload="none" aria-label="一滴成鹿" poster="assets/cover.webp" playsinline controls></video>
+ <button id="retry" hidden>重新加载短片</button>
+ <div id="experience"></div>
+ <div id="lightbox" hidden>
+  <div id="focus-image"></div>
+  <nav aria-label="切换画面"><button id="prior">上一张</button><output id="caption" aria-live="polite"></output><button id="later">下一张</button></nav>
+ </div>
+ <button id="exit-media" class="dismiss" aria-label="关闭预览" title="关闭预览"></button>
+</dialog>
+<dialog id="about" aria-label="关于我">
+ <section><p>关于我</p><h2>Dingchenxi</h2>
+ <p>你好，我是 Dingchenxi。<br>这里收着我的影像、终端主题和交互设计。</p>
+ <button id="all-works">浏览作品集</button></section>
+ <button class="dismiss" id="leave-about" aria-label="关闭关于我"></button>
+</dialog>
+<script src="works/terminal.js"></script>
+<script src="src/site.js" type="module"></script>
+</body></html>

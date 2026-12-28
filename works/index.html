@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN" translate="no">
+<head>
+<script>if(!location.search)location.replace("../#work")</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#130e0c">
+<meta name="google" content="notranslate">
+<title>一滴成鹿 × 离恨烟 · Dingchenxi 作品集</title>
+<meta name="description" content="从《一滴成鹿》的咖啡拉花，到《离恨烟》的水墨终端。观看短片，拖动时间轴，在两件作品间切换。">
+<link rel="icon" type="image/svg+xml" href="../assets/d.svg">
+<link rel="stylesheet" href="page.css">
+<link rel="preload" href="../assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<main id="stage" aria-label="精选作品">
+  <div id="backup"><img alt="" src="../assets/cover.webp"><img alt="" src="../assets/theme-cover.webp" style="opacity:0"></div>
+  <canvas id="cinema" aria-hidden="true" hidden></canvas>
+  <div class="shade"></div>
+  <header>
+    <a href="../#index" id="home" aria-label="Dingchenxi，返回主页作品区" title="返回主页作品区"><svg viewBox="0 0 58 51" aria-hidden="true"><g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.9" fill="none"><path d="M17 14C14.5 23 12.9 31.6 11.7 40M4.2 21C5.6 12 20 3.4 32.5 4.2C45 5 51.7 13 47.8 23.7C44.8 33.4 29.4 41 8 40.3C12 36.4 31.6 47 48 35.3"/></g><circle cx="53" cy="39" r="2.5" fill="currentColor"/></svg>Dingchenxi</a>
+    <button id="index" aria-expanded="false" aria-controls="links">作品索引 <svg viewBox="0 0 24 20"><path d="M1 6H23M1 14H23"/></svg></button>
+    <nav hidden id="links" aria-label="作品索引">
+      <button data-go="0"><img alt=""><b>一滴成鹿</b><span>01</span></button>
+      <button data-go="1"><img alt=""><b>离恨烟</b><span>02</span></button>
+      <a href="../#index">返回作品集索引</a>
+    </nav>
+  </header>
+  <section id="coffee" class="copy">
+    <div class="meta">01 <i></i> LUCKIN COFFEE</div>
+    <h1>一滴成鹿</h1>
+    <p>瑞幸咖啡<span></span>个人 CG 概念片</p>
+    <button id="watch" class="detail"><svg viewBox="0 0 20 20"><path fill="currentColor" stroke="none" d="M5 3.8Q5 2.4 6.25 3.1L16.5 9.25Q17.6 10 16.5 10.75L6.25 16.9Q5 17.6 5 16.2Z"/></svg>观看短片</button>
+  </section>
+  <section id="theme" inert class="copy">
+    <div class="meta">02 <i></i> LI HEN YAN</div>
+    <h1>离恨烟</h1>
+    <p>公孙离<span></span>终端主题</p>
+    <button id="inspect" class="detail"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>查看终端</button>
+  </section>
+  <footer>
+    <button id="play"><span class="ring">
+      <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path id="symbol" d="M7 4.8Q7 3 8.6 4L21 11Q22.4 12 21 13L8.6 20Q7 21 7 19.2Z"/></svg>
+    </span><span id="action">播放转场</span></button>
+    <div class="rail">
+      <button data-go="0" aria-label="第一幕，一滴成鹿">01</button>
+      <div class="track"><div class="line"><i></i><b></b></div>
+        <input type="range" min="0" max="1000" value="0" id="seek" aria-label="转场进度">
+      </div>
+      <button data-go="1" aria-label="第二幕，离恨烟">02</button>
+    </div>
+    <div class="end">
+    <button id="scroll"><span>向下滚动</span><svg viewBox="0 0 20 24"><path d="M10 2v19M3 14l7 7 7-7"/></svg></button>
+    <button id="expand" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
+    </div>
+  </footer>
+  <div id="announce" role="status" class="sr"></div>
+</main>
+<dialog id="viewer" aria-label="作品详情">
+  <div id="term" hidden></div>
+  <video id="film" aria-label="一滴成鹿，个人 CG 概念片" preload="none" controls playsinline hidden poster="../assets/cover.webp" data-src="../assets/film.mp4"></video>
+  <div id="film-error" hidden role="alert">短片未能加载。<button id="retry" type="button">重新播放</button></div>
+  <button id="close"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回作品集</button>
+</dialog>
+<script src="webgl.js"></script>
+<script src="terminal.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

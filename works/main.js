@@ -184,7 +184,7 @@ async function load(){
  try{
   const ink=new Image()
   ink.fetchPriority='low'
-  ink.src='../assets/fast/ink-1200.webp'
+  ink.src='../assets/ink.webp'
   const imgs=[...covers,ink]
   await Promise.all(imgs.map(img=>img.decode()))
   canvas.hidden=false

@@ -163,7 +163,12 @@ $('inspect').onclick=()=>{
  viewer.showModal()
 }
 $('close').onclick=()=>viewer.close()
-viewer.addEventListener('close',()=>{film.pause();filmError.hidden=true;paint();schedule()})
+viewer.addEventListener('close',()=>{
+ if(viewer.open)return
+ film.pause()
+ if(film.hasAttribute('src')){film.removeAttribute('src');film.load()}
+ filmError.hidden=true;paint();schedule()
+})
 document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)schedule()})
 if(motion.addEventListener)motion.addEventListener('change',paint)
 else motion.addListener(paint)

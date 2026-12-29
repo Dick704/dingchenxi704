@@ -10,7 +10,8 @@ const total=collections.length;
 // Use clean frames of each work for the stage. Keep gallery thumbnails untouched.
 const network=navigator.connection;
 const save=network?.saveData;
-const compact=save||['slow-2g','2g'].includes(network?.effectiveType)||matchMedia('(max-width: 820px)').matches;
+let constrained=save||['slow-2g','2g','3g'].includes(network?.effectiveType);
+const compact=constrained||matchMedia('(max-width: 820px)').matches;
 const shots={
   terminal:[compact?'assets/fast/wallpaper-1280.webp':'assets/fast/wallpaper-1920.webp',.91,.17],
   commercial:['art/sony-4.webp',.5,.5],
@@ -36,23 +37,21 @@ function warm(i,priority='low'){
     shot.image.src=shot.src;
   }else if(priority==='high')shot.image.fetchPriority=priority;
 }
-async function loadStage(){
-  const hero=stills[0].image;
-  // Keep a slow hero from delaying a deliberate navigation to another slide.
-  await Promise.race([hero.decode().catch(()=>{}),new Promise(r=>setTimeout(r,2000))]);
-  if(save||reduce.matches)return;
-  if(modal()){
-    await new Promise(resolve=>{
-      function resume(){
-        if(modal())return;
-        document.removeEventListener('close',resume,true);
-        resolve();
-      }
-      document.addEventListener('close',resume,true);
-    });
+// Wait for the visible artwork before spending bandwidth on the next scene.
+// A gesture can still request its own destination while the hero is in flight.
+let started=false;
+const heroStart=performance.now();
+function loadStage(){
+  if(started||save||reduce.matches||document.hidden||modal())return;
+  const ready=i=>stills[i].image.complete&&stills[i].image.naturalWidth>0;
+  if(!ready(0))return;
+  if(constrained){
+    if(!goal||!ready(goal))return;
+  }else{
+    warm(1);
+    warm(goal+1);
   }
-  warm(1);
-  warm(goal+1);
+  started=true;
   pigment.fetchPriority='low';
   pigment.src='assets/fast/ink-1200.webp';
   initialize();
@@ -149,7 +148,7 @@ function jump(i,animate=true,visible=true){
   pending=0;
   goal=clamp(i,0,total);
   if(visible)warm(goal,'high');
-  if(visible&&animate&&!save&&!reduce.matches){
+  if(visible&&animate&&!constrained&&!reduce.matches&&stills[0].image.complete&&stills[0].image.naturalWidth){
     warm(goal+1);
     if(Math.abs(step-goal)>1){
       for(let k=Math.ceil(Math.min(step,goal));k<=Math.max(step,goal);k++)warm(k);
@@ -161,6 +160,7 @@ function jump(i,animate=true,visible=true){
   }else{
     travel={from:step,start:performance.now(),duration:Math.max(310,1120*Math.sqrt(distance))};
   }
+  if(visible&&animate)loadStage();
   queue();
 }
 function move(direction){
@@ -177,7 +177,12 @@ function framePoster(){
   stills[0].image.style.top=(50-10.1*mobile)+'%';
 }
 framePoster();
-stills[0].image.addEventListener('load',()=>{engine?.resize();queue()});
+stills[0].image.addEventListener('load',()=>{
+  if(performance.now()-heroStart>2000)constrained=true;
+  engine?.resize();queue();
+});
+for(const {image} of stills)image.addEventListener('load',loadStage);
+document.addEventListener('close',loadStage,true);
 window.addEventListener('resize',()=>{framePoster();engine?.resize();queue()});
 const gallery=setupGallery(()=>{
   warm(goal,'high');
@@ -218,14 +223,14 @@ function fragment(){
   gallery.sync(id,preview);
 }
 window.addEventListener('hashchange',fragment);
-document.addEventListener('visibilitychange',()=>{last=0;queue()});
+document.addEventListener('visibilitychange',()=>{last=0;loadStage();queue()});
 if(reduce.addEventListener)reduce.addEventListener('change',queue);else if(reduce.addListener)reduce.addListener(queue);
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.style.opacity=0;engine=null;draw()});
 canvas.addEventListener('webglcontextrestored',initialize);
 async function initialize(){
   try{
     const [{createExhibit}]=await Promise.all([import('./cinema.js'),
-      pigment.decode(),stills[0].image.decode(),stills[1].image.decode()]);
+      pigment.decode(),stills[0].image.decode(),stills[1].image.hasAttribute('src')?stills[1].image.decode():null]);
     // Never swap the fallback dissolve for ink in the middle of a gesture.
     if(travel&&!modal())await new Promise(resolve=>{
       const settled=()=>{if(!travel||modal()||document.hidden)resolve();else requestAnimationFrame(settled)};

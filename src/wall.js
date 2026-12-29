@@ -86,7 +86,10 @@ export function setupGallery(onExit,route){
  }
  function show(dialog){if(!dialog.open)dialog.showModal()}
  function closePreview(){
-   film.pause();experience.replaceChildren();focus.replaceChildren();
+   film.pause();
+   // The next preview starts at zero. Release the stream on dismissal.
+   if(film.hasAttribute('src')){film.removeAttribute('src');film.load()}
+   experience.replaceChildren();focus.replaceChildren();
    media.close();mode='';
  }
  function showPreview(type){

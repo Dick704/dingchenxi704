@@ -12,6 +12,34 @@ from urllib.parse import urlsplit
 
 PAGES = {"index.html", "704/index.html", "works/index.html", "share/index.html"}
 DOMAIN = "dingchenxi704.com"
+# Mirror the published static routes. Before adding an unsupported path, update
+# the edge rules and verify the new URL, then update this release check.
+PUBLIC_AUXILIARY = {
+    "src/boot.js", "src/catalog.js", "src/cinema.js", "src/gesture.js",
+    "src/lights.js", "src/site.css", "src/site.js", "src/wall.js",
+    "works/main.js", "works/page.css", "works/terminal.js", "works/webgl.js",
+    "art/ReactBits-License.txt", "art/Three-License.txt",
+    "art/Unbounded-License.txt", "assets/Manrope-License.txt",
+    "robots.txt", "sitemap.xml", "favicon.ico", "apple-touch-icon.png",
+    "apple-touch-icon-precomposed.png",
+}
+
+
+def check_delivery(paths):
+    for name in sorted(paths):
+        if name.startswith(".github/") or name in {
+            "CNAME", "README.md", "LICENSE", ".nojekyll", ".gitignore", ".gitattributes"
+        }:
+            continue  # repository metadata
+        if name in PAGES or name in PUBLIC_AUXILIARY:
+            continue
+        if (name.startswith(("art/", "assets/", "share/"))
+                and name.endswith((".woff2", ".webp", ".svg", ".mp4"))
+                and "/." not in name):
+            continue
+        raise ValueError(f"review edge delivery rules before adding this public path: {name}")
+
+
 # The published root contains only these static formats, plus repository metadata.
 # Review and extend the list if a future release intentionally adds a new file type.
 STATIC = {".html", ".css", ".js", ".webp", ".woff2", ".mp4", ".jpg", ".jpeg", ".png", ".avif", ".ico"}
@@ -149,6 +177,7 @@ def main():
         raise ValueError("missing .nojekyll")
     if "CNAME" not in inventory or Path("CNAME").read_text(encoding="utf-8") not in (DOMAIN, DOMAIN + "\n"):
         raise ValueError("CNAME must contain only " + DOMAIN)
+    check_delivery(inventory)
     for name, builder in [('inline', 'pack.py'), ('thumbnails', 'thumbnails.mjs')]:
         manifest = Path(f'.github/{name}.sha256').read_text(encoding='utf-8').splitlines()
         if not manifest:

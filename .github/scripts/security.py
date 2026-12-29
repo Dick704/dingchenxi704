@@ -117,6 +117,16 @@ def main():
         raise ValueError("missing .nojekyll")
     if "CNAME" not in inventory or Path("CNAME").read_text(encoding="utf-8") not in (DOMAIN, DOMAIN + "\n"):
         raise ValueError("CNAME must contain only " + DOMAIN)
+    manifest = Path('.github/inline.sha256').read_text(encoding='utf-8').splitlines()
+    if not manifest:
+        raise ValueError("empty inline source manifest")
+    for record in manifest:
+        expected, source = record.split('  ', 1)
+        if source not in inventory or hashlib.sha256(Path(source).read_bytes()).hexdigest() != expected:
+            raise ValueError("Rebuild with .github/scripts/pack.py after editing " + source)
+    for asset in ('latte-960', 'latte-1600', 'latte-1920', 'wallpaper-1280', 'wallpaper-1920', 'ink-1200'):
+        if f'assets/fast/{asset}.webp' not in inventory:
+            raise ValueError("missing optimized texture: " + asset)
     changes = {}
     for name in sorted(pages):
         content = updated(Path(name))

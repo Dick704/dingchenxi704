@@ -7,8 +7,11 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const canvas=$('#scene'),viewport=$('.viewport');
 const total=collections.length;
 // Use clean frames of each work for the stage. Keep gallery thumbnails untouched.
+const network=navigator.connection;
+const save=network?.saveData;
+const compact=save||['slow-2g','2g'].includes(network?.effectiveType)||matchMedia('(max-width: 820px)').matches;
 const shots={
-  terminal:['assets/wallpaper.webp',.91,.17],
+  terminal:[compact?'assets/fast/wallpaper-1280.webp':'assets/fast/wallpaper-1920.webp',.91,.17],
   commercial:['art/sony-4.webp',.5,.5],
   film:['art/echo-5.webp',.5,.5],
   mv:['art/moon-1.webp',.83,.5],
@@ -17,13 +20,42 @@ const shots={
 const stills=[{image:$('#stills img'),x:.5,y:.5},...collections.map(group=>{
   const [src,x,y]=shots[group.id];
   const image=new Image();
-  image.alt='';image.decoding='async';image.src=src;
+  image.alt='';image.decoding='async';image.addEventListener('load',queue);
   image.style.objectPosition=(100*x)+'% '+(100*y)+'%';
   $('#stills').append(image);
-  return {image,x,y};
+  return {image,x,y,src};
 })];
 const pigment=new Image();
-pigment.src='assets/ink.webp';
+// The first paint and the gallery should never wait for shader textures.
+function warm(i,priority='low'){
+  const shot=stills[i];
+  if(!shot?.src)return;
+  if(!shot.image.hasAttribute('src')){
+    shot.image.fetchPriority=priority;
+    shot.image.src=shot.src;
+  }else if(priority==='high')shot.image.fetchPriority=priority;
+}
+async function loadStage(){
+  const hero=stills[0].image;
+  // Keep a slow hero from delaying a deliberate navigation to another slide.
+  await Promise.race([hero.decode().catch(()=>{}),new Promise(r=>setTimeout(r,2000))]);
+  if(save||reduce.matches)return;
+  warm(1);
+  if(modal()){
+    await new Promise(resolve=>{
+      function resume(){
+        if(modal())return;
+        document.removeEventListener('close',resume,true);
+        resolve();
+      }
+      document.addEventListener('close',resume,true);
+    });
+  }
+  for(let i=2;i<=total;i++)warm(i);
+  pigment.fetchPriority='low';
+  pigment.src='assets/fast/ink-1200.webp';
+  initialize();
+}
 for(const group of collections){
   const link=document.createElement('a'),title=document.createElement('h2');
   link.className='copy station';
@@ -72,7 +104,11 @@ function draw(){
     // The same pictures crossfade on slow connections or without WebGL.
     const base=Math.min(total-1,Math.floor(step));
     const mix=smooth(clamp((step-base-.18)/.64));
-    stills.forEach(({image},i)=>{image.style.opacity=i===base?1:i===base+1?mix:0});
+    const ready=i=>!i||(stills[i].image.complete&&stills[i].image.naturalWidth>0);
+    // Hold a loaded poster if its successor is still in flight.
+    if(ready(base)||(mix===1&&ready(base+1))){
+      stills.forEach(({image},i)=>{image.style.opacity=i===base?1:i===base+1?mix:0});
+    }
   }
 }
 function queue(){
@@ -102,6 +138,7 @@ function tick(now){
 function jump(i,animate=true){
   pending=0;
   goal=clamp(i,0,total);
+  warm(goal,'high');
   const distance=Math.abs(goal-step);
   if(!animate||reduce.matches||distance<.001){
     step=goal;travel=null;
@@ -190,4 +227,4 @@ async function initialize(){
     console.warn('已切换为静态作品浏览',error);engine=null;canvas.style.opacity=0;draw();
   }
 }
-fragment();initialize();
+fragment();loadStage();

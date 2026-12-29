@@ -47,11 +47,16 @@ export function setupGallery(lightFrame,onExit,route){
    else requestAnimationFrame(()=>renderLight(node));
  }
  function refreshLights(){document.querySelectorAll('[data-light]').forEach(scheduleLight)}
- function visual(frame){
+ function visual(frame,thumb=false){
    const art=make('div','visual');
    if(frame.src){
      const image=new Image();image.alt='';image.draggable=false;
-     image.src=frame.src;image.decoding='async';
+     if(thumb){
+       image.loading='lazy';image.fetchPriority='low';
+     }
+     image.decoding='async';
+     image.src=thumb&&frame.src==='assets/latte.webp'?'assets/fast/latte-960.webp':
+       thumb&&frame.src==='assets/wallpaper.webp'?'assets/fast/wallpaper-1280.webp':frame.src;
      if(frame.pos)image.style.objectPosition=image.style.transformOrigin=frame.pos;
      if(frame.zoom)image.style.transform='scale('+frame.zoom+')';
      art.append(image);
@@ -97,6 +102,7 @@ export function setupGallery(lightFrame,onExit,route){
    media.setAttribute('aria-label',work.name+' · '+(isStill?'画面':work.action));
    show(media);
    if(isFilm){
+     if(!film.poster)film.poster=film.dataset.poster;
      if(!film.hasAttribute('src')||film.error)film.src=work.video;
      film.currentTime=0;
      film.play().catch(e=>{if(media.open&&e.name!=='AbortError')$('#retry').hidden=false});
@@ -154,7 +160,7 @@ export function setupGallery(lightFrame,onExit,route){
    strip.replaceChildren(...work.frames.map((frame,i)=>{
      const button=make('button');
      button.setAttribute('aria-label','画面 '+(i+1)+' · '+frame.label);
-     button.title=frame.label;button.append(visual(frame));
+     button.title=frame.label;button.append(visual(frame,true));
      button.onclick=()=>choose(i);return button;
    }));
    choose(work.start||0,false);
@@ -229,7 +235,7 @@ export function setupGallery(lightFrame,onExit,route){
      const tile=make('button','tile');
      const plate=make('div','plate');
      const label=make('span','label');
-     plate.append(visual(group?item.cover:item.works[0].cover));
+     plate.append(visual(group?item.cover:item.works[0].cover,true));
      label.append(make('strong','',item.name),make('span','',group?item.by:item.works.length+' 件作品'));
      tile.append(plate,label);
      tile.setAttribute('aria-label',(group?'查看作品 · ':'打开作品集 · ')+item.name);

@@ -1,6 +1,7 @@
 'use strict'
 const params=new URLSearchParams(location.search)
-const media=['../assets/latte.webp','../assets/wallpaper.webp','../assets/ink.webp']
+const compact=matchMedia('(max-width: 820px)').matches||navigator.connection?.saveData
+const media=(compact?['latte-1600','wallpaper-1280','ink-1200']:['latte-1920','wallpaper-1920','ink-1200']).map(key=>'../assets/fast/'+key+'.webp')
 const covers=['../assets/cover.webp','../assets/theme-cover.webp']
 const initialPiece=Number(params.get('piece')==='lihenyan')
 

@@ -8,7 +8,6 @@ const make=(tag,cls,text)=>{
  if(text)node.textContent=text;
  return node;
 };
-const lightCache=new Map();
 const ease='cubic-bezier(.76,0,.16,1)';
 function animate(node,frames,duration,delay=0){
  if(!reduced.matches)node.animate(frames,{duration,delay,fill:'backwards',easing:ease});
@@ -23,31 +22,24 @@ function swipe(target,action){
    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)&&action(Math.sign(dx)))e.preventDefault();
  },{passive:false});
 }
-export function setupGallery(lightFrame,onExit,route){
+export function setupGallery(onExit,route){
  const collection=$('#collection'),wall=$('.wall'),board=$('.board'),headline=$('.headline');
  const parent=$('#parent'),leave=$('#leave'),pager=$('.pager'),details=$('.details'),strip=$('.strip');
  const about=$('#about'),media=$('#media'),film=$('#film'),term=$('#terminal'),experience=$('#experience');
  const focus=$('#focus-image'),lightbox=$('#lightbox');
  let group=null,tiles=[],selected=-1,work=null,current=0,mode='',active='',priorFocus=null;
- function renderLight(node){
-   if(!node.isConnected||node.firstElementChild)return;
-   const n=Number(node.dataset.light);
-   if(!lightCache.has(n)){
-     const frame=lightFrame(n);
-     if(!frame)return;
-     lightCache.set(n,frame);
-   }
-   const source=lightCache.get(n),copy=document.createElement('canvas');
-   copy.width=source.width;copy.height=source.height;
-   copy.getContext('2d').drawImage(source,0,0);
-   node.append(copy);
+ // The contact strip is a single small sheet. Only the chosen frame needs a large image.
+ function thumbnail(frame,i){
+   if(!work.strip)return visual(frame,true);
+   const count=work.frames.length;
+   const tile=make('div','visual');
+   tile.style.backgroundImage='url("assets/fast/strip-'+work.id+'.webp")';
+   tile.style.backgroundSize='100% '+(100*count)+'%';
+   tile.style.backgroundPosition='center '+(100*i/(count-1))+'%';
+   tile.style.backgroundRepeat='no-repeat';
+   return tile;
  }
- function scheduleLight(node){
-   if('requestIdleCallback' in window)requestIdleCallback(()=>renderLight(node),{timeout:400});
-   else requestAnimationFrame(()=>renderLight(node));
- }
- function refreshLights(){document.querySelectorAll('[data-light]').forEach(scheduleLight)}
- function visual(frame,thumb=false){
+ function visual(frame,thumb=false,full=false){
    const art=make('div','visual');
    if(frame.src){
      const image=new Image();image.alt='';image.draggable=false;
@@ -55,8 +47,10 @@ export function setupGallery(lightFrame,onExit,route){
        image.loading='lazy';image.fetchPriority='low';
      }
      image.decoding='async';
-     image.src=thumb&&frame.src==='assets/latte.webp'?'assets/fast/latte-960.webp':
-       thumb&&frame.src==='assets/wallpaper.webp'?'assets/fast/wallpaper-1280.webp':frame.src;
+     if(!thumb)image.fetchPriority='high';
+     const scaled=!full&&(thumb||(!frame.zoom&&(matchMedia('(max-width: 820px)').matches||navigator.connection?.saveData)));
+     image.src=scaled&&frame.src==='assets/latte.webp'?(thumb?'assets/fast/latte-960.webp':'assets/fast/latte-1600.webp'):
+       scaled&&frame.src==='assets/wallpaper.webp'?'assets/fast/wallpaper-1280.webp':frame.src;
      if(frame.pos)image.style.objectPosition=image.style.transformOrigin=frame.pos;
      if(frame.zoom)image.style.transform='scale('+frame.zoom+')';
      art.append(image);
@@ -69,7 +63,12 @@ export function setupGallery(lightFrame,onExit,route){
      }
    }else{
      art.classList.add('fx'+frame.fx%3);
-     art.dataset.light=frame.fx;scheduleLight(art);
+     const image=new Image();
+     image.alt='';image.draggable=false;image.decoding='async';
+     image.fetchPriority=thumb?'low':'high';
+     image.onerror=()=>image.remove();
+     image.src='assets/fast/light-'+frame.fx+'.webp';
+     art.append(image);
    }
    return art;
  }
@@ -122,7 +121,7 @@ export function setupGallery(lightFrame,onExit,route){
    const frame=work.frames[current];
    focus.style.aspectRatio=frameRatio(frame);
    focus.style.width='min(98vw,'+(76*frameRatio(frame))+'vh)';
-   focus.replaceChildren(visual(frame));
+   focus.replaceChildren(visual(frame,false,true));
    $('#caption').textContent=frame.label+'　'+number(current+1)+' / '+number(work.frames.length);
  }
  function frameRatio(frame){return frame.seal||frame.zoom?1.15:frame.src==='art/lan.webp'?1600/822:frame.src==='art/lan-art.webp'?3000/1440:work.ratio||16/9}
@@ -160,7 +159,7 @@ export function setupGallery(lightFrame,onExit,route){
    strip.replaceChildren(...work.frames.map((frame,i)=>{
      const button=make('button');
      button.setAttribute('aria-label','画面 '+(i+1)+' · '+frame.label);
-     button.title=frame.label;button.append(visual(frame,true));
+     button.title=frame.label;button.append(thumbnail(frame,i));
      button.onclick=()=>choose(i);return button;
    }));
    choose(work.start||0,false);
@@ -187,7 +186,7 @@ export function setupGallery(lightFrame,onExit,route){
    else collection.setAttribute('aria-labelledby','collection-title');
    if(previous>=0&&previous!==next){
      const original=group.works[previous];
-     tiles[previous].querySelector('.plate').replaceChildren(visual(original.cover));
+     tiles[previous].querySelector('.plate').replaceChildren(visual(original.cover,true));
      tiles[previous].setAttribute('aria-label','查看作品 · '+original.name);
    }
    tiles.forEach((tile,i)=>{
@@ -321,5 +320,5 @@ export function setupGallery(lightFrame,onExit,route){
  });
  swipe(board,dir=>change(dir)||frameStep(dir));swipe(focus,frameStep);
  window.addEventListener('pagehide',()=>film.pause());
- return {open,sync,refreshLights,scroll};
+ return {open,sync,scroll};
 }

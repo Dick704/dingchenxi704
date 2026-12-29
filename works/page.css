@@ -12,10 +12,10 @@ body{overflow:hidden;overscroll-behavior:none}
 #cinema,#backup{z-index:-3}
 #backup{background:#21110b}
 #backup img{object-fit:cover;object-position:center;mask-image:linear-gradient(to right,transparent,#000 46%)}
-#backup img:first-child{left:16%;width:100%;height:100%;object-fit:contain;background:#301608;mask-image:linear-gradient(to right,transparent,#000 42%)}
-#backup img+img{object-position:82% center;mask-image:none}
+#backup picture:first-child img{left:16%;width:100%;height:100%;object-fit:contain;background:#301608;mask-image:linear-gradient(to right,transparent,#000 42%)}
+#backup picture+picture img{object-position:82% center;mask-image:none}
 @media(max-aspect-ratio:1/1){
- #backup img:first-child{inset:35% auto auto 50%;height:auto;aspect-ratio:16 / 9;width:min(102svh,204%);object-fit:contain;mask-image:linear-gradient(transparent,#000 10% 90%,transparent);transform:translate(-50%,-50%)}
+ #backup picture:first-child img{inset:35% auto auto 50%;height:auto;aspect-ratio:16 / 9;width:min(102svh,204%);object-fit:contain;mask-image:linear-gradient(transparent,#000 10% 90%,transparent);transform:translate(-50%,-50%)}
 }
 .shade{pointer-events:none;z-index:-1;background:linear-gradient(180deg,#0806067a,transparent 21%,transparent 68%,#060405a6),radial-gradient(ellipse 91% 110% at 58% 48%,transparent 48%,#05040387 95%)}
 button,input{cursor:pointer;-webkit-tap-highlight-color:transparent}

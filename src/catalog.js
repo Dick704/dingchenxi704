@@ -28,30 +28,30 @@ export const collections=[
     credit:['壁纸来源','https://www.bilibili.com/video/BV1fk4y1D7Gv/']}
  ]),
  type('commercial','商业宣传片','COMMERCIAL FILMS',coffee,[1,.51,.22],[
-   {id:'luckin',name:'一滴成鹿',by:'瑞幸咖啡 · 个人 CG 概念片',cover:shot(coffee,'鹿影'),
+   {id:'luckin',strip:true,name:'一滴成鹿',by:'瑞幸咖啡 · 个人 CG 概念片',cover:shot(coffee,'鹿影'),
     description:'咖啡豆落下，研磨、萃取，最后一笔奶泡在杯中勾出鹿的轮廓。',
     action:'观看短片',video:'assets/film.mp4',
     frames:[shot('assets/latte.webp','鹿影'),...[
       ['04.6','包装'],['05.4','落豆'],['06.6','跃起'],['07.5','烘焙'],['09.5','研磨'],['11.4','落粉'],['13.5','水滴'],['15.4','融合'],['17.6','萃取'],['18.6','流动'],['19.6','入杯'],['21.6','拉花']
     ].map(([n,name])=>shot('art/f'+n+'.webp',name))]},
-   {id:'sony',name:'感官之外',by:'索尼 · 非官方概念片',cover:shot('art/sony-6.webp','夜赛'),
+   {id:'sony',strip:true,name:'感官之外',by:'索尼 · 非官方概念片',cover:shot('art/sony-6.webp','夜赛'),
     description:'从黑胶唱片的纹路切入赛道。镜头穿过相机、耳机和屏幕，追随同一段引擎声。',
     frames:stills('sony',['唱针','黑胶','取景器','影像环','声波','夜赛','落版']),start:5,
     notes:'AI 辅助创作。夜赛车模 Car Concept © 2024 Eric Chadwick, Darmstadt Graphics Group GmbH。已修改车漆、尾翼、车轮、灯光和号牌。',
     credit:['模型来源','https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept'],license:true}
  ]),
  type('film','电影短片','SHORT FILMS','art/echo-6.webp',[.28,.72,1],[
-   {id:'echo',name:'万物有解 · 回声',by:'科幻短片 · 精选剧照',cover:shot('art/echo-6.webp','黄金唱片'),
+   {id:'echo',strip:true,name:'万物有解 · 回声',by:'科幻短片 · 精选剧照',cover:shot('art/echo-6.webp','黄金唱片'),
     description:'2077 年，一则虚构的新闻快讯带回了旅行者号的消息。人类发往宇宙的问候，有了回音。',
     frames:stills('echo',['信号','显像管','像素','2077 年快讯','穿越','黄金唱片','回信']),start:5,ratio:2.4}
  ]),
  type('mv','MV','MUSIC VIDEOS','art/moon-5.webp',[1,.56,.40],[
-   {id:'moon',name:'星月神话',by:'音乐影像 · 精选剧照',cover:shot('art/moon-5.webp','暮色'),
+   {id:'moon',strip:true,name:'星月神话',by:'音乐影像 · 精选剧照',cover:shot('art/moon-5.webp','暮色'),
     description:'一块靛蓝的布，串起水边的相遇、落雪的长街，以及多年后仍亮着的那扇窗。',
     frames:stills('moon',['弯月','水边','相遇','半匹布','暮色','长廊','回望','雪夜','远行']),start:4}
  ]),
  type('interaction','交互设计','INTERACTION',null,[.48,.54,1],[
-   {id:'704',name:'704 光影习作',by:'WebGL · 交互实验',cover:lightFrames[0],
+   {id:'704',strip:true,name:'704 光影习作',by:'WebGL · 交互实验',cover:lightFrames[0],
     description:'移动指针，观察光环、棱镜和极光怎样响应。选一张画面，进入对应的光效。',
     action:'体验光效',live:true,frames:lightFrames,ratio:1.6},
    {id:'abyss',name:'ABYSS',by:'DeepSeek Harness · R21 RC2',cover:shot('art/abyss.webp','ABYSS'),

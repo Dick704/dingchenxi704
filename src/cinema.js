@@ -1,4 +1,4 @@
-var w=`#version 300 es
+const fragment=`#version 300 es
 precision highp float;
 in vec2 uv;
 // Adapted from the original \u4E00\u6EF4\u6210\u9E7F \xD7 \u79BB\u6068\u70DF film shader in /works/.
@@ -100,10 +100,95 @@ void main(){
   result=mix(result,drawing,smoothstep(.88,1.,t));
   frag=vec4(result+w*.008,1.);
 }
-`;function X(o,x,_){let e=o.getContext("webgl2",{alpha:!1,antialias:!1,depth:!1,stencil:!1});if(!e)throw Error("WebGL 2 unavailable");let i=e.createProgram();function E(t,r){let a=e.createShader(t);if(e.shaderSource(a,r),e.compileShader(a),!e.getShaderParameter(a,e.COMPILE_STATUS))throw Error(e.getShaderInfoLog(a));e.attachShader(i,a),e.deleteShader(a)}if(E(e.VERTEX_SHADER,`#version 300 es
+`;
+
+// The first transition only needs two photos. Upload later pairs on demand,
+// so an unused or stalled background cannot disable the rest of the exhibit.
+export function createExhibit(canvas,stills,pigment){
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false});
+  if(!gl)throw Error('WebGL 2 unavailable');
+  const program=gl.createProgram();
+  function attach(type,source){
+    const shader=gl.createShader(type);
+    gl.shaderSource(shader,source);
+    gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);gl.deleteShader(shader);
+  }
+  attach(gl.VERTEX_SHADER,`#version 300 es
     out vec2 uv;
     void main(){
       vec2 p=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
       uv=vec2(p.x,1.-p.y);
       gl_Position=vec4(p*2.-1.,0.,1.);
-    }`),E(e.FRAGMENT_SHADER,w),e.linkProgram(i),!e.getProgramParameter(i,e.LINK_STATUS))throw Error(e.getProgramInfoLog(i));e.useProgram(i),e.disable(e.DITHER);let s=t=>e.getUniformLocation(i,t),k=s("t"),A=s("aspect"),M=s("cut"),P=s("fromFrame"),S=s("toFrame");e.pixelStorei(e.UNPACK_COLORSPACE_CONVERSION_WEBGL,e.NONE);let T=(t,r=!1)=>{let a=e.createTexture();e.bindTexture(e.TEXTURE_2D,a);let c=(f,m)=>e.texParameteri(e.TEXTURE_2D,f,m),n=r?e.MIRRORED_REPEAT:e.CLAMP_TO_EDGE;if(c(e.TEXTURE_WRAP_S,n),c(e.TEXTURE_WRAP_T,n),c(e.TEXTURE_MIN_FILTER,e.LINEAR_MIPMAP_LINEAR),c(e.TEXTURE_MAG_FILTER,e.LINEAR),e.texImage2D(e.TEXTURE_2D,0,e.RGBA,e.RGBA,e.UNSIGNED_BYTE,t),e.generateMipmap(e.TEXTURE_2D),e.getError()!==e.NO_ERROR)throw Error("GPU texture upload failed");return a};e.activeTexture(e.TEXTURE2),T(_,!0),e.activeTexture(e.TEXTURE0);let d=x.map(({image:t})=>T(t));["outgoing","incoming","pigment"].forEach((t,r)=>e.uniform1i(s(t),r));let u,h,l,b,p=0,g=-1,v;function R(){o.width=Math.max(1,Math.round(u*l)),o.height=Math.max(1,Math.round(h*l)),e.viewport(0,0,o.width,o.height)}function y(){u=o.clientWidth||innerWidth,h=o.clientHeight||innerHeight,b=l=Math.min(devicePixelRatio||1,2,Math.sqrt(34e5/(u*h))),R();let t=u/h;e.uniform1f(A,t),v=x.map(({image:r,x:a,y:c})=>{let n=t*r.naturalHeight/r.naturalWidth,f=Math.min(1,n),m=Math.min(1,1/n);return[a*(1-f)+f/2,c*(1-m)+m/2,f,m]}),g=-1}function I(t){t>90||(p=Math.max(0,p+(t>25?2:-1)),p>20&&l>b*.7&&(l*=.85,R(),p=0))}function U(t){let r=Math.min(Math.floor(t),d.length-2);r!==g&&(g=r,e.activeTexture(e.TEXTURE0),e.bindTexture(e.TEXTURE_2D,d[r]),e.activeTexture(e.TEXTURE1),e.bindTexture(e.TEXTURE_2D,d[r+1]),e.uniform4fv(P,v[r]),e.uniform4fv(S,v[r+1]),e.uniform1f(M,r)),e.uniform1f(k,t-r),e.drawArrays(e.TRIANGLES,0,3)}return y(),{resize:y,quality:I,render:U}}export{X as createExhibit};
+    }`);
+  attach(gl.FRAGMENT_SHADER,fragment);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);gl.disable(gl.DITHER);
+  const uniform=name=>gl.getUniformLocation(program,name);
+  const time=uniform('t'),aspect=uniform('aspect'),cut=uniform('cut');
+  const from=uniform('fromFrame'),to=uniform('toFrame');
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+  function upload(image,repeat=false){
+    const texture=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    const set=(k,v)=>gl.texParameteri(gl.TEXTURE_2D,k,v);
+    const wrap=repeat?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE;
+    set(gl.TEXTURE_WRAP_S,wrap);set(gl.TEXTURE_WRAP_T,wrap);
+    set(gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    set(gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    if(gl.getError()!==gl.NO_ERROR)throw Error('GPU texture upload failed');
+    return texture;
+  }
+  gl.activeTexture(gl.TEXTURE2);upload(pigment,true);
+  ['outgoing','incoming','pigment'].forEach((name,index)=>gl.uniform1i(uniform(name),index));
+  const textures=new Array(stills.length);
+  let width,height,scale,maxScale,pressure=0,previous=-1;
+  function viewport(){
+    canvas.width=Math.max(1,Math.round(width*scale));
+    canvas.height=Math.max(1,Math.round(height*scale));
+    gl.viewport(0,0,canvas.width,canvas.height);
+  }
+  function resize(){
+    width=canvas.clientWidth||innerWidth;height=canvas.clientHeight||innerHeight;
+    maxScale=scale=Math.min(devicePixelRatio||1,2,Math.sqrt(3400000/(width*height)));
+    viewport();gl.uniform1f(aspect,width/height);previous=-1;
+  }
+  function quality(dt){
+    if(dt>90)return;
+    pressure=Math.max(0,pressure+(dt>25?2:-1));
+    if(pressure>20&&scale>maxScale*.7){scale*=.85;viewport();pressure=0}
+  }
+  function bind(index,sampler,frame){
+    const {image,x,y}=stills[index];
+    gl.activeTexture(sampler);
+    const file=image.currentSrc||image.src;
+    if(textures[index]?.file!==file){
+      if(textures[index])gl.deleteTexture(textures[index].texture);
+      textures[index]={file,texture:upload(image)};
+    }else gl.bindTexture(gl.TEXTURE_2D,textures[index].texture);
+    const ratio=width/height*image.naturalHeight/image.naturalWidth;
+    const w=Math.min(1,ratio),h=Math.min(1,1/ratio);
+    gl.uniform4fv(frame,[x*(1-w)+w/2,y*(1-h)+h/2,w,h]);
+  }
+  const ready=i=>stills[i].image.complete&&stills[i].image.naturalWidth>0;
+  function render(step){
+    // At an exact boundary reuse the previous pair while the next is downloading.
+    let i=Math.min(Math.floor(step),stills.length-2);
+    if(step===i&&i>0&&(previous===i-1||!ready(i+1))&&ready(i-1))i--;
+    if(!ready(i)||!ready(i+1))return false;
+    if(i!==previous){
+      bind(i,gl.TEXTURE0,from);
+      bind(i+1,gl.TEXTURE1,to);
+      gl.uniform1f(cut,i);previous=i;
+    }
+    gl.uniform1f(time,step-i);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    return true;
+  }
+  resize();
+  return {resize,quality,render};
+}

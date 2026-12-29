@@ -7,10 +7,16 @@ from html.parser import HTMLParser
 from pathlib import Path
 import re
 import sys
+from urllib.parse import urlsplit
 
 
 PAGES = {"index.html", "704/index.html", "works/index.html", "share/index.html"}
 DOMAIN = "dingchenxi704.com"
+# The published root contains only these static formats, plus repository metadata.
+# Review and extend the list if a future release intentionally adds a new file type.
+STATIC = {".html", ".css", ".js", ".webp", ".woff2", ".mp4", ".jpg", ".jpeg", ".png", ".avif", ".ico"}
+SPECIAL = {"CNAME", ".nojekyll", ".gitignore", ".gitattributes", "README.md", "LICENSE",
+           "robots.txt", "sitemap.xml", "assets/d.svg"}
 SENSITIVE = re.compile(
     r"(?:^|[._-])(?:env|secrets?|credentials?|passwords?|tokens?|private[-_]?key|"
     r"service[-_]?account|id_rsa|id_ed25519|id_ecdsa|kubeconfig)(?:[._-]|$)"
@@ -41,6 +47,9 @@ def files(directory):
         if path.is_dir():
             yield from files(path)
         elif path.is_file():
+            if (path.parts[0] != ".github" and path.as_posix() not in SPECIAL
+                    and path.suffix.lower() not in STATIC and not path.name.endswith("-License.txt")):
+                raise ValueError(f"unexpected file for a public static site: {path}")
             yield path.as_posix()
         else:
             raise ValueError(f"unexpected file type: {path}")
@@ -55,11 +64,30 @@ class Scripts(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         fields = dict(attrs)
+        if len(fields) != len(attrs) or any(name.startswith('on') for name in fields):
+            raise ValueError(f"duplicate attribute or inline handler on {tag}")
+        if tag in {"object", "embed", "form", "base", "iframe"}:
+            raise ValueError(f"unexpected embedded or active markup: {tag}")
+        if tag == "a" and fields.get("target") == "_blank":
+            if "noopener" not in (fields.get("rel") or "").split():
+                raise ValueError("new window link requires noopener")
+        for key in ("src", "href", "poster", "data-src"):
+            if not fields.get(key):
+                continue
+            address = urlsplit(fields[key].strip())
+            outbound = tag == "a" and key == "href" and address.scheme == "https" and address.hostname
+            if (address.scheme or address.netloc) and not outbound:
+                if address.scheme != "https" or address.netloc != DOMAIN:
+                    raise ValueError(f"non-local automatic resource or unsupported URL: {tag} {key}")
         if tag == "meta":
+            if (fields.get("http-equiv") or "").lower() == "refresh":
+                raise ValueError("unexpected automatic redirect")
             self.csp += (fields.get("http-equiv") or "").lower() == "content-security-policy"
             self.referrer += (fields.get("name") or "").lower() == "referrer"
         if tag == "script":
-            self.inline = "src" not in fields
+            if "src" in fields:
+                raise ValueError("page scripts must be bundled for hash-only CSP")
+            self.inline = True
 
     def handle_data(self, text):
         if self.inline:
@@ -84,11 +112,15 @@ def updated(path):
     if parser.inline:
         raise ValueError(f"{path}: unclosed script")
     hashes = " ".join(parser.hashes)
+    if not hashes:
+        raise ValueError(f"{path}: missing inline application")
+    frames = "'self'" if path == Path('index.html') else "'none'"
     policy = (
-        f"default-src 'self'; script-src 'self' {hashes}; script-src-attr 'none'; "
+        f"default-src 'none'; script-src {hashes}; script-src-attr 'none'; "
+        "connect-src 'none'; worker-src 'none'; "
         "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
         "media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; "
-        "frame-src 'self'; upgrade-insecure-requests"
+        f"frame-src {frames}; upgrade-insecure-requests"
     )
     newline = "\r\n" if "\r\n" in source[:128] else "\n"
     header = (f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
@@ -117,16 +149,25 @@ def main():
         raise ValueError("missing .nojekyll")
     if "CNAME" not in inventory or Path("CNAME").read_text(encoding="utf-8") not in (DOMAIN, DOMAIN + "\n"):
         raise ValueError("CNAME must contain only " + DOMAIN)
-    manifest = Path('.github/inline.sha256').read_text(encoding='utf-8').splitlines()
-    if not manifest:
-        raise ValueError("empty inline source manifest")
-    for record in manifest:
-        expected, source = record.split('  ', 1)
-        if source not in inventory or hashlib.sha256(Path(source).read_bytes()).hexdigest() != expected:
-            raise ValueError("Rebuild with .github/scripts/pack.py after editing " + source)
+    for name, builder in [('inline', 'pack.py'), ('thumbnails', 'thumbnails.mjs')]:
+        manifest = Path(f'.github/{name}.sha256').read_text(encoding='utf-8').splitlines()
+        if not manifest:
+            raise ValueError('empty source manifest: ' + name)
+        for record in manifest:
+            expected, source = record.split('  ', 1)
+            if source not in inventory or hashlib.sha256(Path(source).read_bytes()).hexdigest() != expected:
+                raise ValueError('Rebuild with .github/scripts/' + builder + ' after editing ' + source)
     for asset in ('latte-960', 'latte-1600', 'latte-1920', 'wallpaper-1280', 'wallpaper-1920', 'ink-1200'):
         if f'assets/fast/{asset}.webp' not in inventory:
             raise ValueError("missing optimized texture: " + asset)
+    # The production icon is raw SVG. Allow only the simple geometric drawing it uses.
+    from xml.etree import ElementTree
+    icon = ElementTree.parse("assets/d.svg")
+    for element in icon.iter():
+        if (element.tag not in {"{http://www.w3.org/2000/svg}" + n for n in ("svg", "g", "rect", "path", "circle")}
+                or any(k.lower().startswith("on") or k.lower().endswith(("href", "style"))
+                       or "url(" in v.lower() for k, v in element.attrib.items())):
+            raise ValueError("unexpected SVG element or active attribute")
     changes = {}
     for name in sorted(pages):
         content = updated(Path(name))

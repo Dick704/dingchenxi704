@@ -44,12 +44,14 @@ fill('index.html','first-style',style(css))
 entry=command('src/site.js','--bundle','--format=esm','--charset=utf8','--target=es2020')
 if 'import(' in entry:
     raise ValueError('Unexpected runtime dependency')
-fill('index.html','first-script',js(text('works/terminal.js')+'\n;\n'+entry))
+retry=text('.github/scripts/art-retry.js')+'\n;\n'
+fill('index.html','first-script',js(retry+text('works/terminal.js')+'\n;\n'+entry))
 fill('works/index.html','first-style',style(text('works/page.css')))
-fill('works/index.html','first-script',js('\n;\n'.join(text('works/'+x+'.js') for x in ('webgl','terminal','main'))))
+fill('works/index.html','first-script',js(retry+'\n;\n'.join(text('works/'+x+'.js') for x in ('webgl','terminal','main'))))
 
 # A change to one of the original modules must be carried through to production.
 sources = [
+    '.github/scripts/art-retry.js',
     'src/boot.js', 'src/cinema.js', 'src/site.js', 'src/site.css', 'src/gesture.js', 'src/catalog.js', 'src/wall.js',
     'works/webgl.js', 'works/terminal.js', 'works/main.js', 'works/page.css',
     'assets/fast/title.woff2', 'assets/fast/preview.webp', '.github/scripts/pack.py'

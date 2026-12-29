@@ -22,13 +22,21 @@ function swipe(target,action){
    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)&&action(Math.sign(dx)))e.preventDefault();
  },{passive:false});
 }
-export function setupGallery(onExit,route){
+export function setupGallery(onExit,route,watchArtwork){
  const collection=$('#collection'),wall=$('.wall'),board=$('.board'),headline=$('.headline');
  const parent=$('#parent'),leave=$('#leave'),pager=$('.pager'),details=$('.details'),strip=$('.strip');
  const about=$('#about'),media=$('#media'),film=$('#film'),term=$('#terminal'),experience=$('#experience');
  const focus=$('#focus-image'),lightbox=$('#lightbox');
  let group=null,tiles=[],selected=-1,work=null,current=0,mode='',active='',priorFocus=null;
  let covered=false;
+ function watchSelection(){
+   if(media.open){
+     watchArtwork(lightbox.hidden?null:focus.querySelector('img'),lightbox,'preview',$('#exit-media'));
+   }else if(collection.open){
+     const tile=tiles[selected];
+     watchArtwork(!covered&&work?tile.querySelector('.plate img'):null,board,'detail',tile);
+   }else if(about.open)watchArtwork(null);
+ }
  // Narrow layouts hide sibling tiles. Wider layouts show their edges.
  const stacked=matchMedia('(max-aspect-ratio: 1.03/1)');
  function revealCovers(){
@@ -81,7 +89,11 @@ export function setupGallery(onExit,route){
      const image=new Image();
      image.alt='';image.draggable=false;image.decoding='async';
      image.fetchPriority=thumb?'low':'high';
-     image.onerror=()=>image.remove();
+     if(thumb)image.onerror=()=>image.remove();
+     else{
+       image.onerror=()=>{image.style.visibility='hidden'};
+       image.onload=()=>{image.style.visibility=''};
+     }
      image.src='assets/fast/light-'+frame.fx+'.webp';
      art.append(image);
    }
@@ -102,6 +114,11 @@ export function setupGallery(onExit,route){
  function show(dialog){if(!dialog.open)dialog.showModal()}
  function closePreview(){
    film.pause();
+   // Keep the recovered original when returning from its enlarged view.
+   const shown=focus.querySelector('img'),behind=tiles[selected]?.querySelector('.plate img');
+   if(shown?.naturalWidth&&behind?.complete&&!behind.naturalWidth&&shown.src===behind.src){
+     behind.replaceWith(shown);
+   }
    // The next preview starts at zero. Release the stream on dismissal.
    if(film.hasAttribute('src')){film.removeAttribute('src');film.load()}
    experience.replaceChildren();focus.replaceChildren();
@@ -154,6 +171,7 @@ export function setupGallery(onExit,route){
    Array.from(strip.children).forEach((button,i)=>button.setAttribute('aria-pressed',i===current));
    const key=strip.children[current];
    if(key)strip.scrollLeft=key.offsetLeft+key.offsetWidth/2-strip.clientWidth/2;
+   watchSelection();
  }
  function frameStep(dir){if(!work)return false;choose(current+dir);return true}
  function fillDetails(){
@@ -297,6 +315,7 @@ export function setupGallery(onExit,route){
      if(id==='about')show(about);
      else onExit();
    }
+   watchSelection();
    active=id;
    const title=work?.name||nextGroup?.name||(id==='index'?'作品集索引':'');
    document.title=title?title+' · Dingchenxi':'Dingchenxi · 个人作品集';

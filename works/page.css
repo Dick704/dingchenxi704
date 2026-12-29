@@ -11,6 +11,9 @@ body{overflow:hidden;overscroll-behavior:none}
 #stage{isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none}
 #cinema,#backup{z-index:-3}
 #backup{background:#21110b}
+body.artwork-missing #backup img,body.artwork-missing #cinema{visibility:hidden}
+.retry-artwork{--retry-x:72%;--retry-y:48%}
+@media(max-aspect-ratio:1/1){.retry-artwork{--retry-x:50%;--retry-y:36%}}
 #backup img{object-fit:cover;object-position:center;mask-image:linear-gradient(to right,transparent,#000 46%)}
 #backup picture:first-child img{left:16%;width:100%;height:100%;object-fit:contain;background:#301608;mask-image:linear-gradient(to right,transparent,#000 42%)}
 #backup picture+picture img{object-position:82% center;mask-image:none}

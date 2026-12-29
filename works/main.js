@@ -1,12 +1,14 @@
 'use strict'
 const params=new URLSearchParams(location.search)
-const compact=matchMedia('(max-width: 820px)').matches||navigator.connection?.saveData
-const media=(compact?['latte-1600','wallpaper-1280','ink-1200']:['latte-1920','wallpaper-1920','ink-1200']).map(key=>'../assets/fast/'+key+'.webp')
-const covers=['../assets/cover.webp','../assets/theme-cover.webp']
 const initialPiece=Number(params.get('piece')==='lihenyan')
 
 const $=id=>document.getElementById(id), all=q=>Array.from(document.querySelectorAll(q))
 const [stage,canvas,play,index,links,seek,viewer,film,term]=['stage','cinema','play','index','links','seek','viewer','film','term'].map($)
+// The same two image downloads serve as posters, menu covers and WebGL textures.
+const covers=all('#backup img')
+const coverURL=i=>covers[i].currentSrc||covers[i].src
+covers[initialPiece].fetchPriority='high'
+covers[1-initialPiece].fetchPriority='low'
 const clamp=x=>Math.max(0,Math.min(1,x))
 const ease=(a,b,v)=>{const k=clamp((v-a)/(b-a));return k*k*(3-2*k)}
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -73,6 +75,7 @@ function halt(){
  paint()
 }
 function menu(show){
+ if(show)all('#links img').forEach((img,i)=>img.src=coverURL(i))
  links.hidden=!show;index.setAttribute('aria-expanded',String(show))
 }
 function go(target){
@@ -143,6 +146,7 @@ function reportFailure(){
  if(viewer.open&&!film.hidden)filmError.hidden=false
 }
 function startFilm(){
+ if(!film.poster)film.poster=coverURL(0)
  filmError.hidden=true
  if(!film.hasAttribute('src')||film.error)film.src=film.dataset.src
  film.currentTime=0
@@ -155,13 +159,14 @@ $('watch').onclick=()=>{
 }
 $('inspect').onclick=()=>{
  halt();film.hidden=true;term.hidden=false;filmError.hidden=true
- if(!term.shadowRoot) mountTerminal(term,media[1],logo)
+ if(!term.shadowRoot) mountTerminal(term,coverURL(1),logo)
  viewer.showModal()
 }
 $('close').onclick=()=>viewer.close()
 viewer.addEventListener('close',()=>{film.pause();filmError.hidden=true;paint();schedule()})
 document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)schedule()})
-motion.addEventListener('change',paint)
+if(motion.addEventListener)motion.addEventListener('change',paint)
+else motion.addListener(paint)
 window.addEventListener('resize',()=>{renderer?.size();paint()})
 function fallback(){
  canvas.hidden=true;$('backup').hidden=false
@@ -172,7 +177,11 @@ function fallback(){
 }
 async function load(){
  try{
-  const imgs=await Promise.all(media.map(async src=>{const img=new Image();img.src=src;await img.decode();return img}))
+  const ink=new Image()
+  ink.fetchPriority='low'
+  ink.src='../assets/fast/ink-1200.webp'
+  const imgs=[...covers,ink]
+  await Promise.all(imgs.map(img=>img.decode()))
   canvas.hidden=false
   renderer=createRenderer(canvas,imgs)
   paint()
@@ -180,7 +189,6 @@ async function load(){
   if(auto||p!==goal)schedule()
  }catch(err){console.warn('使用静态封面转场',err);fallback()}
 }
-all('#links img').forEach((img,i)=>img.src=covers[i])
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()})
 canvas.addEventListener('webglcontextrestored',load)
 fallback()
@@ -194,3 +202,5 @@ if(params.get('play')==='1'){
   setTimeout(()=>{if(pending&&!viewer.open)go(1)},motion.matches?0:650)
  })
 }
+
+document.dispatchEvent(new Event('page-ready'))

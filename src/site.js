@@ -2,6 +2,7 @@ import {collections,collectionFor} from './catalog.js';
 import {setupGallery} from './wall.js';
 import {bindGestures} from './gesture.js';
 
+document.head.append(document.getElementById('gallery-style').content);
 const $=s=>document.querySelector(s);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const canvas=$('#scene'),viewport=$('.viewport');
@@ -40,7 +41,6 @@ async function loadStage(){
   // Keep a slow hero from delaying a deliberate navigation to another slide.
   await Promise.race([hero.decode().catch(()=>{}),new Promise(r=>setTimeout(r,2000))]);
   if(save||reduce.matches)return;
-  warm(1);
   if(modal()){
     await new Promise(resolve=>{
       function resume(){
@@ -51,7 +51,8 @@ async function loadStage(){
       document.addEventListener('close',resume,true);
     });
   }
-  for(let i=2;i<=total;i++)warm(i);
+  warm(1);
+  warm(goal+1);
   pigment.fetchPriority='low';
   pigment.src='assets/fast/ink-1200.webp';
   initialize();
@@ -97,16 +98,25 @@ function draw(){
       ch.style.transform='translateY('+(110*Math.sign(d)*off)+'%)';
     });
   });
-  if(engine){
-    engine.render(step);
-    canvas.style.opacity='1';
-  }else{
+  if(engine&&!travel?.dissolve){
+    try{
+      if(engine.render(step)){
+        canvas.style.opacity='1';
+        return;
+      }
+    }catch(error){
+      console.warn('已切换为静态作品浏览',error);engine=null;
+    }
+    if(travel)travel.dissolve=true;
+  }
+  {
     // The same pictures crossfade on slow connections or without WebGL.
     const base=Math.min(total-1,Math.floor(step));
     const mix=smooth(clamp((step-base-.18)/.64));
     const ready=i=>!i||(stills[i].image.complete&&stills[i].image.naturalWidth>0);
     // Hold a loaded poster if its successor is still in flight.
     if(ready(base)||(mix===1&&ready(base+1))){
+      canvas.style.opacity='0';
       stills.forEach(({image},i)=>{image.style.opacity=i===base?1:i===base+1?mix:0});
     }
   }
@@ -135,10 +145,16 @@ function tick(now){
   }
   if(travel)queue();else last=0;
 }
-function jump(i,animate=true){
+function jump(i,animate=true,visible=true){
   pending=0;
   goal=clamp(i,0,total);
-  warm(goal,'high');
+  if(visible)warm(goal,'high');
+  if(visible&&animate&&!save&&!reduce.matches){
+    warm(goal+1);
+    if(Math.abs(step-goal)>1){
+      for(let k=Math.ceil(Math.min(step,goal));k<=Math.max(step,goal);k++)warm(k);
+    }
+  }
   const distance=Math.abs(goal-step);
   if(!animate||reduce.matches||distance<.001){
     step=goal;travel=null;
@@ -161,16 +177,10 @@ function framePoster(){
   stills[0].image.style.top=(50-10.1*mobile)+'%';
 }
 framePoster();
+stills[0].image.addEventListener('load',()=>{engine?.resize();queue()});
 window.addEventListener('resize',()=>{framePoster();engine?.resize();queue()});
-let lights,loadingLights;
-function lightFrame(i){
-  if(lights)return lights(i);
-  if(!loadingLights)loadingLights=import('./lights.js').then(({createLights})=>{
-    lights=createLights();
-    gallery.refreshLights();
-  }).catch(error=>console.warn('光影预览使用静态封面',error));
-}
-const gallery=setupGallery(lightFrame,()=>{
+const gallery=setupGallery(()=>{
+  warm(goal,'high');
   last=0;queue();
 },fragment);
 bindGestures(viewport,move,gallery.scroll);
@@ -202,7 +212,7 @@ function fragment(){
     if(group)destination=collections.indexOf(group)+1;
     if(id==='home'||id==='index')destination=0;
     if(id==='work')destination=1;
-    jump(destination,false);
+    jump(destination,false,!group);
     draw();
   }
   gallery.sync(id,preview);
@@ -215,7 +225,7 @@ canvas.addEventListener('webglcontextrestored',initialize);
 async function initialize(){
   try{
     const [{createExhibit}]=await Promise.all([import('./cinema.js'),
-      pigment.decode(),...stills.map(({image})=>image.decode())]);
+      pigment.decode(),stills[0].image.decode(),stills[1].image.decode()]);
     // Never swap the fallback dissolve for ink in the middle of a gesture.
     if(travel&&!modal())await new Promise(resolve=>{
       const settled=()=>{if(!travel||modal()||document.hidden)resolve();else requestAnimationFrame(settled)};
@@ -228,3 +238,4 @@ async function initialize(){
   }
 }
 fragment();loadStage();
+document.dispatchEvent(new Event('page-ready'));

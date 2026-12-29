@@ -28,26 +28,29 @@ def fill(name,section,content):
     file.write_text(result,encoding='utf-8')
 def style(css):
     return '<style>'+command('--minify','--loader=css','--charset=utf8',source=css)+'</style>'
+boot = js(text('src/boot.js'))
+for page in ('index.html','works/index.html','704/index.html','share/index.html'):
+    fill(page, 'slow-link', boot)
 css=text('src/site.css').replace('url(../','url(')
+cut=css.index('html:has(dialog[open])')
+fill('index.html','gallery-style','<template id="gallery-style">'+style(css[cut:])+'</template>')
+css=css[:cut]
 css+="""
 @font-face{font-family:FirstTitle;src:url(data:font/woff2;base64,%s) format("woff2");font-weight:200 900;font-display:swap}
 h1,.station h2[lang=en]{font-family:FirstTitle,Wide,Arial,sans-serif}
 #stills img:first-child{aspect-ratio:16/9;background:center/100%% 100%% no-repeat url(data:image/webp;base64,%s)}
 """%(data('title.woff2'),data('preview.webp'))
 fill('index.html','first-style',style(css))
-entry=command('src/site.js','--bundle','--format=esm','--charset=utf8',
-              '--external:./lights.js','--external:./cinema.js','--target=es2020')
-for filename in ('lights.js','cinema.js'):
-    before=f'import("./{filename}")'
-    if entry.count(before)!=1:raise ValueError('check dynamic import: '+filename)
-    entry=entry.replace(before,f'import("./src/{filename}")')
+entry=command('src/site.js','--bundle','--format=esm','--charset=utf8','--target=es2020')
+if 'import(' in entry:
+    raise ValueError('Unexpected runtime dependency')
 fill('index.html','first-script',js(text('works/terminal.js')+'\n;\n'+entry))
 fill('works/index.html','first-style',style(text('works/page.css')))
 fill('works/index.html','first-script',js('\n;\n'.join(text('works/'+x+'.js') for x in ('webgl','terminal','main'))))
 
 # A change to one of the original modules must be carried through to production.
 sources = [
-    'src/site.js', 'src/site.css', 'src/gesture.js', 'src/catalog.js', 'src/wall.js',
+    'src/boot.js', 'src/cinema.js', 'src/site.js', 'src/site.css', 'src/gesture.js', 'src/catalog.js', 'src/wall.js',
     'works/webgl.js', 'works/terminal.js', 'works/main.js', 'works/page.css',
     'assets/fast/title.woff2', 'assets/fast/preview.webp', '.github/scripts/pack.py'
 ]

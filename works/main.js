@@ -6,6 +6,10 @@ const $=id=>document.getElementById(id), all=q=>Array.from(document.querySelecto
 const [stage,canvas,play,index,links,seek,viewer,film,term]=['stage','cinema','play','index','links','seek','viewer','film','term'].map($)
 // The same two image downloads serve as posters, menu covers and WebGL textures.
 const covers=all('#backup img')
+const watchArtwork=artworkRecovery(null,()=>{if(covers.every(img=>img.naturalWidth))load()})
+function watchCover(){
+ watchArtwork(viewer.open||!links.hidden?null:covers[current],document.body,'stage',$(current?'inspect':'watch'))
+}
 const coverURL=i=>covers[i].currentSrc||covers[i].src
 covers[initialPiece].fetchPriority='high'
 covers[1-initialPiece].fetchPriority='low'
@@ -30,6 +34,7 @@ const paint=()=>{
  const side=+(p>=.5)
  if(current!==side){
   current=side
+  watchCover()
   goButtons.forEach(el=>el.setAttribute('aria-current',String(+el.dataset.go===side)))
   $('scroll').firstElementChild.textContent=side?'向上滚动':'向下滚动'
   $('scroll').lastElementChild.style.transform=side?'rotate(180deg)':''
@@ -77,6 +82,7 @@ function halt(){
 function menu(show){
  if(show)all('#links img').forEach((img,i)=>img.src=coverURL(i))
  links.hidden=!show;index.setAttribute('aria-expanded',String(show))
+ watchCover()
 }
 function go(target){
  menu(false)
@@ -155,19 +161,19 @@ function startFilm(){
 film.addEventListener('error',reportFailure)
 $('retry').onclick=startFilm
 $('watch').onclick=()=>{
- halt();term.hidden=true;film.hidden=false;viewer.showModal();startFilm()
+ halt();term.hidden=true;film.hidden=false;viewer.showModal();watchCover();startFilm()
 }
 $('inspect').onclick=()=>{
  halt();film.hidden=true;term.hidden=false;filmError.hidden=true
  if(!term.shadowRoot) mountTerminal(term,coverURL(1),logo)
- viewer.showModal()
+ viewer.showModal();watchCover()
 }
 $('close').onclick=()=>viewer.close()
 viewer.addEventListener('close',()=>{
  if(viewer.open)return
  film.pause()
  if(film.hasAttribute('src')){film.removeAttribute('src');film.load()}
- filmError.hidden=true;paint();schedule()
+ filmError.hidden=true;watchCover();paint();schedule()
 })
 document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden)schedule()})
 if(motion.addEventListener)motion.addEventListener('change',paint)
@@ -180,11 +186,12 @@ function fallback(){
  paint()
  if(auto||p!==goal)schedule()
 }
+// Reconnect the renderer after a cover retry using the existing texture.
+const ink=new Image()
+ink.fetchPriority='low'
+ink.src='../assets/ink.webp'
 async function load(){
  try{
-  const ink=new Image()
-  ink.fetchPriority='low'
-  ink.src='../assets/ink.webp'
   const imgs=[...covers,ink]
   await Promise.all(imgs.map(img=>img.decode()))
   canvas.hidden=false

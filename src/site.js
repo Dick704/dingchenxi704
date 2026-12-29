@@ -40,6 +40,11 @@ function warm(i,priority='low'){
 // Wait for the visible artwork before spending bandwidth on the next scene.
 // A gesture can still request its own destination while the hero is in flight.
 let started=false,interested=false;
+// A retry should restore the picture without waking optional texture preloads.
+const watchArtwork=artworkRecovery(()=>{interested=false});
+function watchStage(){
+  watchArtwork(stills[goal].image,document.body,'stage',copies[goal].el);
+}
 let heroStart=performance.now();
 function prepareStage(event){
   if(modal()||save||reduce.matches||(event&&constrained))return;
@@ -148,7 +153,8 @@ function tick(now){
 function jump(i,animate=true,visible=true){
   pending=0;
   goal=clamp(i,0,total);
-  if(visible)warm(goal,'high');
+  if(visible){warm(goal,'high');watchStage()}
+  else watchArtwork(null);
   if(visible&&animate&&!constrained&&!reduce.matches&&stills[0].image.complete&&stills[0].image.naturalWidth){
     warm(goal+1);
     if(Math.abs(step-goal)>1){
@@ -187,8 +193,9 @@ document.addEventListener('close',loadStage,true);
 window.addEventListener('resize',()=>{framePoster();engine?.resize();queue()});
 const gallery=setupGallery(()=>{
   warm(goal,'high');
+  watchStage();
   last=0;queue();
-},fragment);
+},fragment,watchArtwork);
 bindGestures(viewport,move,gallery.scroll);
 for(const event of ['pointermove','touchstart']){
   viewport.addEventListener(event,prepareStage,{once:true,passive:true});

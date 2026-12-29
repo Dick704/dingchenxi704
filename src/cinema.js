@@ -176,6 +176,12 @@ export function createExhibit(canvas,stills,pigment){
   }
   const ready=i=>stills[i].image.complete&&stills[i].image.naturalWidth>0;
   function render(step){
+    // During a busy transition the GPU may temporarily reduce its buffer.
+    // Always finish at the device's original stage resolution.
+    if(Number.isInteger(step)){
+      pressure=0;
+      if(scale!==maxScale){scale=maxScale;viewport()}
+    }
     // At an exact boundary reuse the previous pair while the next is downloading.
     let i=Math.min(Math.floor(step),stills.length-2);
     if(step===i&&i>0&&(previous===i-1||!ready(i+1))&&ready(i-1))i--;

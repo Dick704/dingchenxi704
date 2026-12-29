@@ -28,6 +28,22 @@ export function setupGallery(onExit,route){
  const about=$('#about'),media=$('#media'),film=$('#film'),term=$('#terminal'),experience=$('#experience');
  const focus=$('#focus-image'),lightbox=$('#lightbox');
  let group=null,tiles=[],selected=-1,work=null,current=0,mode='',active='',priorFocus=null;
+ let covered=false;
+ // Narrow layouts hide sibling tiles. Wider layouts show their edges.
+ const stacked=matchMedia('(max-aspect-ratio: 1.03/1)');
+ function revealCovers(){
+   if(!group||covered||(work&&stacked.matches))return;
+   tiles.forEach((tile,i)=>{
+     if(i===selected)return;
+     const plate=tile.querySelector('.plate');
+     if(plate.firstElementChild?.classList.contains('cover'))return;
+     const cover=visual(group.works[i].cover,true);
+     cover.classList.add('cover');
+     plate.replaceChildren(cover);
+   });
+ }
+ if(stacked.addEventListener)stacked.addEventListener('change',revealCovers);
+ else stacked.addListener(revealCovers);
  // The contact strip is a single small sheet. Only the chosen frame needs a large image.
  function thumbnail(frame,i){
    if(!work.strip)return visual(frame,true);
@@ -39,7 +55,7 @@ export function setupGallery(onExit,route){
    tile.style.backgroundRepeat='no-repeat';
    return tile;
  }
- function visual(frame,thumb=false,full=false){
+ function visual(frame,thumb=false){
    const art=make('div','visual');
    if(frame.src){
      const image=new Image();image.alt='';image.draggable=false;
@@ -48,9 +64,8 @@ export function setupGallery(onExit,route){
      }
      image.decoding='async';
      if(!thumb)image.fetchPriority='high';
-     const scaled=!full&&(thumb||(!frame.zoom&&(matchMedia('(max-width: 820px)').matches||navigator.connection?.saveData)));
-     image.src=scaled&&frame.src==='assets/latte.webp'?(thumb?'assets/fast/latte-960.webp':'assets/fast/latte-1600.webp'):
-       scaled&&frame.src==='assets/wallpaper.webp'?'assets/fast/wallpaper-1280.webp':frame.src;
+     // The network or viewport can change when to load, never which pixels.
+     image.src=frame.src==='assets/cover.webp'?'assets/latte.webp':frame.src;
      if(frame.pos)image.style.objectPosition=image.style.transformOrigin=frame.pos;
      if(frame.zoom)image.style.transform='scale('+frame.zoom+')';
      art.append(image);
@@ -124,7 +139,7 @@ export function setupGallery(onExit,route){
    const frame=work.frames[current];
    focus.style.aspectRatio=frameRatio(frame);
    focus.style.width='min(98vw,'+(76*frameRatio(frame))+'vh)';
-   focus.replaceChildren(visual(frame,false,true));
+   focus.replaceChildren(visual(frame));
    $('#caption').textContent=frame.label+'　'+number(current+1)+' / '+number(work.frames.length);
  }
  function frameRatio(frame){return frame.seal||frame.zoom?1.15:frame.src==='art/lan.webp'?1600/822:frame.src==='art/lan-art.webp'?3000/1440:work.ratio||16/9}
@@ -159,6 +174,7 @@ export function setupGallery(onExit,route){
    };
    if(work.credit)cite(...work.credit);
    if(work.license)cite('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/');
+   if(covered){current=work.start||0;return}
    strip.replaceChildren(...work.frames.map((frame,i)=>{
      const button=make('button');
      button.setAttribute('aria-label','画面 '+(i+1)+' · '+frame.label);
@@ -170,7 +186,7 @@ export function setupGallery(onExit,route){
  // Preserve the actual clicked cover as it travels from grid to viewer and back.
  function layout(next,instant=false){
    const previous=selected;
-   const before=tiles.map(el=>el.getBoundingClientRect());
+   const before=instant?[]:tiles.map(el=>el.getBoundingClientRect());
    for(const a of wall.getAnimations({subtree:true}))a.cancel();
    selected=next;
    work=group?.works[next]||null;
@@ -189,7 +205,6 @@ export function setupGallery(onExit,route){
    else collection.setAttribute('aria-labelledby','collection-title');
    if(previous>=0&&previous!==next){
      const original=group.works[previous];
-     tiles[previous].querySelector('.plate').replaceChildren(visual(original.cover,true));
      tiles[previous].setAttribute('aria-label','查看作品 · '+original.name);
    }
    tiles.forEach((tile,i)=>{
@@ -201,13 +216,14 @@ export function setupGallery(onExit,route){
    });
    if(expanded)fillDetails();
    else strip.replaceChildren();
+   revealCovers();
    wall.scrollTop=0;
    if(!instant){
      const after=tiles.map(el=>el.getBoundingClientRect());
      const ms=previous>=0&&expanded?670:890;
      tiles.forEach((el,i)=>{
-       const a=before[i],b=after[i];
-       if(!a.width||!b.width)return;
+       const a=before[i],b=after[i],art=el.querySelector('.visual');
+       if(!a.width||!b.width||!art)return;
        const dx=a.left-b.left,dy=a.top-b.top,sx=a.width/b.width,sy=a.height/b.height;
        const frames=[],inner=[];
        // Counter-scale the image as the cropped cover changes aspect ratio.
@@ -219,7 +235,7 @@ export function setupGallery(onExit,route){
          inner.push({transform:'scale('+k/kx+','+k/ky+')'});
        }
        const delay=i===next?0:40;
-       animate(el,frames,ms,delay);animate(el.querySelector('.visual'),inner,ms,delay);
+       animate(el,frames,ms,delay);animate(art,inner,ms,delay);
      });
      animate(expanded?details:headline,[{opacity:0,translate:'0 19px'},{opacity:1,translate:'0 0'}],465,ms*.52);
    }
@@ -231,13 +247,15 @@ export function setupGallery(onExit,route){
    const items=group?group.works:collections;
    wall.dataset.count=items.length;
    wall.classList.toggle('directory',!group);
+   // Keep the list-only typeface out of initial detail layout.
+   headline.hidden=initial>=0;
    headline.querySelector('h2').textContent=group?.name||'作品集索引';
    headline.querySelector('p').textContent=group?group.en+'　/　'+items.length+' 件作品':'DINGCHENXI　/　COLLECTIONS';
    tiles=items.map(item=>{
      const tile=make('button','tile');
      const plate=make('div','plate');
      const label=make('span','label');
-     plate.append(visual(group?item.cover:item.works[0].cover,true));
+     if(!group)plate.append(visual(item.works[0].cover,true));
      label.append(make('strong','',item.name),make('span','',group?item.by:item.works.length+' 件作品'));
      tile.append(plate,label);
      tile.setAttribute('aria-label',(group?'查看作品 · ':'打开作品集 · ')+item.name);
@@ -258,12 +276,20 @@ export function setupGallery(onExit,route){
    if(about.open&&id!=='about')about.close();
    if(nextGroup||id==='index'){
      const rebuild=!collection.open||nextGroup!==group;
-     if(!collection.open)priorFocus=document.activeElement;
+     // A direct playback URL opens an opaque preview over the gallery.
+     // Leave its posters unset until dismissal. Existing gallery frames stay intact.
+     const resume=covered&&!media.open;
+     if(!collection.open){
+       priorFocus=document.activeElement;
+       const item=nextGroup?.works[next];
+       covered=preview==='play'&&!!(item?.video||item?.terminal||item?.live);
+     }else if(resume)covered=false;
      show(collection);
      if(rebuild)grid(nextGroup,next);
-     else if(next!==selected)layout(next);
+     else if(next!==selected||resume)layout(next,next===selected);
      if(work&&preview&&!media.open)showPreview(preview);
    }else{
+     covered=false;
      if(collection.open){
        collection.close();board.replaceChildren();strip.replaceChildren();group=null;work=null;selected=-1;
        if(priorFocus?.isConnected)priorFocus.focus({preventScroll:true});

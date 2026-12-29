@@ -11,15 +11,14 @@ const total=collections.length;
 const network=navigator.connection;
 const save=network?.saveData;
 let constrained=save||['slow-2g','2g','3g'].includes(network?.effectiveType);
-const compact=constrained||matchMedia('(max-width: 820px)').matches;
 const shots={
-  terminal:[compact?'assets/fast/wallpaper-1280.webp':'assets/fast/wallpaper-1920.webp',.91,.17],
+  terminal:['assets/wallpaper.webp',.91,.17],
   commercial:['art/sony-4.webp',.5,.5],
   film:['art/echo-5.webp',.5,.5],
   mv:['art/moon-1.webp',.83,.5],
   interaction:['art/abyss.webp',.5,.29]
 };
-const stills=[{image:$('#stills img'),x:.5,y:.5},...collections.map(group=>{
+const stills=[{image:$('#stills img'),src:$('#poster-preload').href,x:.5,y:.5},...collections.map(group=>{
   const [src,x,y]=shots[group.id];
   const image=new Image();
   image.alt='';image.decoding='async';image.addEventListener('load',queue);
@@ -33,27 +32,29 @@ function warm(i,priority='low'){
   const shot=stills[i];
   if(!shot?.src)return;
   if(!shot.image.hasAttribute('src')){
+    if(i===0)heroStart=performance.now();
     shot.image.fetchPriority=priority;
     shot.image.src=shot.src;
   }else if(priority==='high')shot.image.fetchPriority=priority;
 }
 // Wait for the visible artwork before spending bandwidth on the next scene.
 // A gesture can still request its own destination while the hero is in flight.
-let started=false;
-const heroStart=performance.now();
+let started=false,interested=false;
+let heroStart=performance.now();
+function prepareStage(event){
+  if(modal()||save||reduce.matches||(event&&constrained))return;
+  interested=true;
+  loadStage();
+}
 function loadStage(){
-  if(started||save||reduce.matches||document.hidden||modal())return;
-  const ready=i=>stills[i].image.complete&&stills[i].image.naturalWidth>0;
-  if(!ready(0))return;
-  if(constrained){
-    if(!goal||!ready(goal))return;
-  }else{
-    warm(1);
-    warm(goal+1);
-  }
+  if(started||!interested||save||reduce.matches||document.hidden||modal())return;
+  const current=stills[goal].image;
+  // A visitor can arrive on any scene. Never require an unseen first frame.
+  if(!current.complete||!current.naturalWidth||(constrained&&!goal))return;
+  if(!constrained)warm(goal+1);
   started=true;
   pigment.fetchPriority='low';
-  pigment.src='assets/fast/ink-1200.webp';
+  pigment.src='assets/ink.webp';
   initialize();
 }
 for(const group of collections){
@@ -160,7 +161,7 @@ function jump(i,animate=true,visible=true){
   }else{
     travel={from:step,start:performance.now(),duration:Math.max(310,1120*Math.sqrt(distance))};
   }
-  if(visible&&animate)loadStage();
+  if(visible&&animate)prepareStage();
   queue();
 }
 function move(direction){
@@ -189,6 +190,9 @@ const gallery=setupGallery(()=>{
   last=0;queue();
 },fragment);
 bindGestures(viewport,move,gallery.scroll);
+for(const event of ['pointermove','touchstart']){
+  viewport.addEventListener(event,prepareStage,{once:true,passive:true});
+}
 for(const {el} of copies)el.addEventListener('click',event=>{
   if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
   event.preventDefault();
@@ -217,7 +221,9 @@ function fragment(){
     if(group)destination=collections.indexOf(group)+1;
     if(id==='home'||id==='index')destination=0;
     if(id==='work')destination=1;
-    jump(destination,false,!group);
+    // Shared detail and collection URLs cover the stage. #work starts on
+    // the wallpaper, so it needs neither the coffee poster nor ink yet.
+    jump(destination,false,!group&&id!=='index'&&id!=='about');
     draw();
   }
   gallery.sync(id,preview);
@@ -230,7 +236,7 @@ canvas.addEventListener('webglcontextrestored',initialize);
 async function initialize(){
   try{
     const [{createExhibit}]=await Promise.all([import('./cinema.js'),
-      pigment.decode(),stills[0].image.decode(),stills[1].image.hasAttribute('src')?stills[1].image.decode():null]);
+      pigment.decode(),stills[goal].image.decode()]);
     // Never swap the fallback dissolve for ink in the middle of a gesture.
     if(travel&&!modal())await new Promise(resolve=>{
       const settled=()=>{if(!travel||modal()||document.hidden)resolve();else requestAnimationFrame(settled)};

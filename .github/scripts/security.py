@@ -14,6 +14,9 @@ PAGES = {"index.html", "704/index.html", "works/index.html", "share/index.html"}
 DOMAIN = "dingchenxi704.com"
 # Mirror the published static routes. Before adding an unsupported path, update
 # the edge rules and verify the new URL, then update this release check.
+# Keep ZIP distribution restricted to the reviewed release, including its bytes.
+SKILL_ZIP = "share/maskbeat-2.0.1.zip"
+SKILL_SHA256 = "03bc6aea60575bd630e8071e6f900728e307e9cc3015bc2301cdd792ed679ed3"
 PUBLIC_AUXILIARY = {
     "src/boot.js", "src/catalog.js", "src/cinema.js", "src/gesture.js",
     "src/lights.js", "src/site.css", "src/site.js", "src/wall.js",
@@ -26,12 +29,14 @@ PUBLIC_AUXILIARY = {
 
 
 def check_delivery(paths):
+    if SKILL_ZIP not in paths or hashlib.sha256(Path(SKILL_ZIP).read_bytes()).hexdigest() != SKILL_SHA256:
+        raise ValueError(f"missing or changed Skill release: {SKILL_ZIP}")
     for name in sorted(paths):
         if name.startswith(".github/") or name in {
             "CNAME", "README.md", "LICENSE", ".nojekyll", ".gitignore", ".gitattributes"
         }:
             continue  # repository metadata
-        if name in PAGES or name in PUBLIC_AUXILIARY:
+        if name == SKILL_ZIP or name in PAGES or name in PUBLIC_AUXILIARY:
             continue
         if (name.startswith(("art/", "assets/", "share/"))
                 and name.endswith((".woff2", ".webp", ".svg", ".mp4"))
@@ -75,7 +80,10 @@ def files(directory):
         if path.is_dir():
             yield from files(path)
         elif path.is_file():
+            if path.suffix.lower() == ".zip" and path.as_posix() != SKILL_ZIP:
+                raise ValueError(f"unapproved ZIP archive: {path}")
             if (path.parts[0] != ".github" and path.as_posix() not in SPECIAL
+                    and path.as_posix() != SKILL_ZIP
                     and path.suffix.lower() not in STATIC and not path.name.endswith("-License.txt")):
                 raise ValueError(f"unexpected file for a public static site: {path}")
             yield path.as_posix()

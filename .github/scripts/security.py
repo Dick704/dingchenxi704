@@ -15,8 +15,8 @@ DOMAIN = "dingchenxi704.com"
 # Mirror the published static routes. Before adding an unsupported path, update
 # the edge rules and verify the new URL, then update this release check.
 # Keep ZIP distribution restricted to the reviewed release, including its bytes.
-SKILL_ZIP = "share/maskbeat-2.0.1.zip"
-SKILL_SHA256 = "03bc6aea60575bd630e8071e6f900728e307e9cc3015bc2301cdd792ed679ed3"
+SKILL_ZIP = "share/maskbeat-video-2.1.0-rc2.zip"
+SKILL_SHA256 = "bc477dbf7df04a9d14d809db8ec66141aeeeeb95a66ef5aa802234838d8826e4"
 PUBLIC_AUXILIARY = {
     "src/boot.js", "src/catalog.js", "src/cinema.js", "src/gesture.js",
     "src/lights.js", "src/site.css", "src/site.js", "src/wall.js",
